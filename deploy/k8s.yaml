@@ -16,6 +16,7 @@ spec:
   template:
     metadata: {labels: {app: onlyoffice}}
     spec:
+      readinessGates: [{conditionType: office.network/Restricted}]
       automountServiceAccountToken: false
       containers:
       - name: docs
@@ -63,3 +64,75 @@ spec:
     ports: [{protocol: TCP, port: 8080}]
   - to: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}}]
     ports: [{protocol: UDP, port: 53}, {protocol: TCP, port: 53}]
+
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: officeguard,namespace: kube-system}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: officeguard-read,namespace: ai-assistant}
+rules:
+- apiGroups: ['']
+  resources: [pods,endpoints]
+  verbs: [get,list]
+- apiGroups: ['']
+  resources: [pods/status]
+  verbs: [patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: officeguard-read,namespace: ai-assistant}
+roleRef: {apiGroup: rbac.authorization.k8s.io,kind: Role,name: officeguard-read}
+subjects: [{kind: ServiceAccount,name: officeguard,namespace: kube-system}]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: officeguard-dns,namespace: kube-system}
+rules:
+- apiGroups: ['']
+  resources: [endpoints]
+  resourceNames: [kube-dns]
+  verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: officeguard-dns,namespace: kube-system}
+roleRef: {apiGroup: rbac.authorization.k8s.io,kind: Role,name: officeguard-dns}
+subjects: [{kind: ServiceAccount,name: officeguard,namespace: kube-system}]
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata: {name: officeguard,namespace: kube-system}
+spec:
+  selector: {matchLabels: {app: officeguard}}
+  template:
+    metadata: {labels: {app: officeguard}}
+    spec:
+      serviceAccountName: officeguard
+      hostNetwork: true
+      nodeSelector: {kubernetes.io/hostname: wscore}
+      tolerations: [{operator: Exists,effect: NoSchedule}]
+      imagePullSecrets: [{name: nexus-regcred}]
+      containers:
+      - name: guard
+        image: OFFICE_GUARD_IMAGE
+        command: [python,-u,/opt/officeguard.py]
+        env:
+        - name: NODE_NAME
+          valueFrom: {fieldRef: {fieldPath: spec.nodeName}}
+        securityContext:
+          capabilities: {drop: [ALL],add: [NET_ADMIN,NET_RAW]}
+          allowPrivilegeEscalation: false
+        resources:
+          requests: {cpu: 20m,memory: 64Mi}
+          limits: {cpu: 250m,memory: 128Mi}
+        readinessProbe: {exec: {command: [test,-f,/tmp/officeguard-ready]},periodSeconds: 5}
+        volumeMounts:
+        - {name: script,mountPath: /opt/officeguard.py,subPath: officeguard.py,readOnly: true}
+        - {name: xtables,mountPath: /run/xtables.lock}
+      volumes:
+      - {name: script,configMap: {name: officeguard}}
+      - name: xtables
+        hostPath: {path: /run/xtables.lock,type: FileOrCreate}

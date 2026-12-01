@@ -19,7 +19,11 @@ TOKEN=$(curl -fsSL 'https://auth.docker.io/token?service=registry.docker.io&scop
 DIGEST=$(curl -fsSI -H "Authorization: Bearer $TOKEN" -H 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json' https://registry-1.docker.io/v2/onlyoffice/documentserver/manifests/10.0.0 | tr -d '\r' | awk 'tolower($1)=="docker-content-digest:" {print $2}')
 test -n "$DIGEST"
 kubectl -n ai-assistant get secret onlyoffice-runtime >/dev/null
-sed "s|ONLYOFFICE_IMAGE|onlyoffice/documentserver@$DIGEST|" deploy/k8s.yaml | kubectl apply -f -
+GUARD=$(kubectl -n kube-system get daemonset workspace-netguard -o jsonpath='{.spec.template.spec.containers[0].image}')
+kubectl -n kube-system create configmap officeguard --from-file=deploy/officeguard.py --dry-run=client -o yaml | kubectl apply -f -
+sed -e "s|ONLYOFFICE_IMAGE|onlyoffice/documentserver@$DIGEST|" -e "s|OFFICE_GUARD_IMAGE|$GUARD|" deploy/k8s.yaml | kubectl apply -f -
+kubectl -n kube-system rollout restart daemonset/officeguard
+kubectl -n kube-system rollout status daemonset/officeguard --timeout=180s
 kubectl -n ai-assistant rollout status deployment/onlyoffice --timeout=1200s
 '''
   } } } }
