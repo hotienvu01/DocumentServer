@@ -1,5 +1,5 @@
 """Fail-closed network gate for ONLYOFFICE on the existing single-node cluster."""
-import os,subprocess,time,json,re
+import os,subprocess,time,json,re,shlex
 from kubernetes import client,config
 config.load_incluster_config();api=client.CoreV1Api();NS='ai-assistant'
 def cmd(*args,check=True):return subprocess.run(args,capture_output=True,check=check)
@@ -18,12 +18,12 @@ def endpoints(name,namespace):return {a.ip for s in (api.read_namespaced_endpoin
 while True:
  try:
   sync('AI-OFFICE-API',endpoints('ai-assistant-api',NS));sync('AI-OFFICE-DNS',endpoints('kube-dns','kube-system'))
-  active=set()
+  active=set();active_ids=set()
   for pod in api.list_namespaced_pod(NS,label_selector='app=onlyoffice').items:
    if pod.spec.node_name!=os.environ['NODE_NAME'] or not pod.status.pod_ip:continue
    ip=pod.status.pod_ip
    if ':' in ip or any(':' in entry.ip for entry in (pod.status.pod_i_ps or [])):continue
-   active.add(ip);cmd('ipset','add','AI-OFFICE-PODS',ip,'-exist')
+   active.add(ip);active_ids.add(pod.metadata.uid);cmd('ipset','add','AI-OFFICE-PODS',ip,'-exist')
    neighbors=json.loads(cmd('ip','-j','neigh','show','to',ip).stdout);mac=next((n.get('lladdr') for n in neighbors if n.get('lladdr')),None)
    if not mac:
     cmd('ping','-c','1','-W','1',ip,check=False);neighbors=json.loads(cmd('ip','-j','neigh','show','to',ip).stdout);mac=next((n.get('lladdr') for n in neighbors if n.get('lladdr')),None)
@@ -34,6 +34,10 @@ while True:
    conditions=pod.status.conditions or []
    if not any(c.type=='office.network/Restricted' and c.status=='True' for c in conditions):
     api.patch_namespaced_pod_status(pod.metadata.name,NS,{'status':{'conditions':[{'type':'office.network/Restricted','status':'True','reason':'NodeFirewallInstalled','message':'Only assistant API and DNS egress permitted'}]}})
+  for chain in ['INPUT','FORWARD']:
+   for line in cmd('ip6tables','-w','-S',chain).stdout.decode().splitlines():
+    args=shlex.split(line);ids=[a.split(':',1)[1] for a in args if a.startswith('onlyoffice:')]
+    if ids and ids[0] not in active_ids:cmd('ip6tables','-w','-D',*args[1:])
   sync('AI-OFFICE-PODS',active);open('/tmp/officeguard-ready','w').close()
  except Exception as error:print(type(error).__name__,flush=True)
  time.sleep(2)
