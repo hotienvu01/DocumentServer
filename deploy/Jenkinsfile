@@ -1,0 +1,32 @@
+pipeline {
+ agent { kubernetes { yaml '''
+apiVersion: v1
+kind: Pod
+spec:
+  containers:
+  - name: kubectl
+    image: alpine/k8s:1.30.14
+    command: [sleep]
+    args: [99d]
+    resources: {requests: {cpu: 50m, memory: 64Mi}, limits: {cpu: 500m, memory: 256Mi}}
+''' } }
+ options { timeout(time: 30, unit: 'MINUTES'); disableConcurrentBuilds(); skipDefaultCheckout() }
+ stages {
+  stage('Checkout stable release') { steps { git branch: 'stable-v9.3.1', credentialsId: 'cloudbeaver-git', url: 'https://github.com/hotienvu01/DocumentServer.git' } }
+  stage('Deploy ONLYOFFICE 9.3.1') { steps { container('kubectl') { withCredentials([file(credentialsId: 'kube-config', variable: 'KUBECONFIG')]) {
+   sh '''set -eu
+TOKEN=$(curl -fsSL 'https://auth.docker.io/token?service=registry.docker.io&scope=repository:onlyoffice/documentserver:pull' | jq -r .token)
+DIGEST=$(curl -fsSI -H "Authorization: Bearer $TOKEN" -H 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json' https://registry-1.docker.io/v2/onlyoffice/documentserver/manifests/9.3.1 | tr -d '\r' | awk 'tolower($1)=="docker-content-digest:" {print $2}')
+test -n "$DIGEST"
+sh deploy/configure-gateway.sh
+kubectl -n ai-assistant get secret onlyoffice-runtime >/dev/null
+GUARD=$(kubectl -n kube-system get daemonset workspace-netguard -o jsonpath='{.spec.template.spec.containers[0].image}')
+kubectl -n kube-system create configmap officeguard --from-file=deploy/officeguard.py --dry-run=client -o yaml | kubectl apply -f -
+sed -e "s|ONLYOFFICE_IMAGE|onlyoffice/documentserver@$DIGEST|" -e "s|OFFICE_GUARD_IMAGE|$GUARD|" deploy/k8s.yaml | kubectl apply -f -
+kubectl -n kube-system rollout restart daemonset/officeguard
+kubectl -n kube-system rollout status daemonset/officeguard --timeout=180s
+kubectl -n ai-assistant rollout status deployment/onlyoffice --timeout=1200s
+'''
+  } } } }
+ }
+}
