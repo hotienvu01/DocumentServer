@@ -6,4 +6,6 @@ Office transport incident: the shared APISIX upstream had a six-second read time
 
 Version 10.0.0 also reproduced AMD component initialization races (BaseView/Window.extend) in clean browser sessions. The viewer is pinned to stable patch release 9.3.1 while this regression is investigated upstream.
 
-Regression check: python deploy/verify-transport.py https://aia.exorez.com (Python requests). It exercises three fresh public Engine.IO sessions, each holding a poll beyond the former 6-second timeout until the server heartbeat, then verifies the pong is accepted. Fresh sessions are necessary because copied sid values expire.
+Regression check: sh deploy/verify-transport.sh https://aia.exorez.com (curl and jq). It exercises three fresh public Engine.IO sessions, each holding a poll beyond the former 6-second timeout until the server heartbeat, then verifies the pong is accepted. Fresh sessions are necessary because copied sid values expire.
+
+Verification after repair: native rendering passed for the existing Nature presentation and an Excel workbook in temporary creator-owned Workspaces. The originals were left unchanged and test Workspaces were deleted. Font generation is required at startup; disabling it left AllFonts.js absent in the stable patch image. The public ARR front proxy still does not complete raw WebSocket framing, so working HTTP polling is explicitly exercised by every Jenkins deployment.

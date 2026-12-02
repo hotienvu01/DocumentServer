@@ -27,6 +27,7 @@ sed -e "s|ONLYOFFICE_IMAGE|onlyoffice/documentserver@$DIGEST|" -e "s|OFFICE_GUAR
 kubectl -n kube-system rollout restart daemonset/officeguard
 kubectl -n kube-system rollout status daemonset/officeguard --timeout=180s
 kubectl -n ai-assistant rollout status deployment/onlyoffice --timeout=1200s
+sh deploy/verify-transport.sh https://aia.exorez.com
 '''
   } } } }
  }
