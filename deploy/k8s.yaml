@@ -29,6 +29,9 @@ spec:
         - {name: ALLOW_PRIVATE_IP_ADDRESS, value: 'true'}
         - {name: ALLOW_META_IP_ADDRESS, value: 'false'}
         - {name: GENERATE_FONTS, value: 'true'}
+        lifecycle:
+          postStart:
+            exec: {command: [python3,/opt/configure-transport.py]}
         resources:
           requests: {cpu: 250m, memory: 1536Mi}
           limits: {cpu: '2', memory: 3Gi}
@@ -39,9 +42,11 @@ spec:
         - {name: data, mountPath: /var/lib/onlyoffice, subPath: docs}
         - {name: data, mountPath: /var/lib/postgresql, subPath: postgres}
         - {name: shm, mountPath: /dev/shm}
+        - {name: transport, mountPath: /opt/configure-transport.py, subPath: configure-transport.py, readOnly: true}
       volumes:
       - {name: data, persistentVolumeClaim: {claimName: onlyoffice-data}}
       - {name: shm, emptyDir: {medium: Memory, sizeLimit: 256Mi}}
+      - {name: transport, configMap: {name: onlyoffice-transport}}
 ---
 apiVersion: v1
 kind: Service

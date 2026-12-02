@@ -20,6 +20,7 @@ TOKEN=$(curl -fsSL 'https://auth.docker.io/token?service=registry.docker.io&scop
 DIGEST=$(curl -fsSI -H "Authorization: Bearer $TOKEN" -H 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json' https://registry-1.docker.io/v2/onlyoffice/documentserver/manifests/9.3.1 | tr -d '\r' | awk 'tolower($1)=="docker-content-digest:" {print $2}')
 test -n "$DIGEST"
 sh deploy/configure-gateway.sh
+kubectl -n ai-assistant create configmap onlyoffice-transport --from-file=deploy/configure-transport.py --dry-run=client -o yaml | kubectl apply -f -
 kubectl -n ai-assistant get secret onlyoffice-runtime >/dev/null
 GUARD=$(kubectl -n kube-system get daemonset workspace-netguard -o jsonpath='{.spec.template.spec.containers[0].image}')
 kubectl -n kube-system create configmap officeguard --from-file=deploy/officeguard.py --dry-run=client -o yaml | kubectl apply -f -
