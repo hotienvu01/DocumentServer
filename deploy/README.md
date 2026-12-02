@@ -5,3 +5,5 @@ Jenkins job onlyoffice-documentserver-deploy reads stable-v9.3.1. Provision the 
 Office transport incident: the shared APISIX upstream had a six-second read timeout, below the 25-second Engine.IO heartbeat interval. configure-gateway.sh creates an Office-only route inheriting existing application hosts, upstream and plugins, with WebSocket enabled and 3600-second read/send timeouts. The application route stays unchanged. Roll back this override by deleting APISIX route aia-office. Raw polling requests with expired sid values are not repeatable document tests.
 
 Version 10.0.0 also reproduced AMD component initialization races (BaseView/Window.extend) in clean browser sessions. The viewer is pinned to stable patch release 9.3.1 while this regression is investigated upstream.
+
+Regression check: python deploy/verify-transport.py https://aia.exorez.com (Python requests). It exercises three fresh public Engine.IO sessions, each holding a poll beyond the former 6-second timeout until the server heartbeat, then verifies the pong is accepted. Fresh sessions are necessary because copied sid values expire.
