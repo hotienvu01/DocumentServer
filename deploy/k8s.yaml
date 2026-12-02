@@ -35,9 +35,9 @@ spec:
         resources:
           requests: {cpu: 250m, memory: 1536Mi}
           limits: {cpu: '2', memory: 3Gi}
-        startupProbe: {exec: {command: [curl,-fsS,--max-time,'3',http://127.0.0.1/healthcheck]}, timeoutSeconds: 5, failureThreshold: 90, periodSeconds: 10}
-        readinessProbe: {exec: {command: [curl,-fsS,--max-time,'3',http://127.0.0.1/healthcheck]}, timeoutSeconds: 5, periodSeconds: 10}
-        livenessProbe: {exec: {command: [curl,-fsS,--max-time,'3',http://127.0.0.1/healthcheck]}, timeoutSeconds: 5, periodSeconds: 30}
+        startupProbe: {exec: {command: [sh,-ec,"test -s /var/www/onlyoffice/documentserver/sdkjs/common/AllFonts.js; ! pgrep -f '[d]ocumentserver-generate-allfonts.sh'; curl -fsS --max-time 3 http://127.0.0.1/healthcheck"]}, timeoutSeconds: 5, failureThreshold: 90, periodSeconds: 10}
+        readinessProbe: {exec: {command: [sh,-ec,"test -s /var/www/onlyoffice/documentserver/sdkjs/common/AllFonts.js; ! pgrep -f '[d]ocumentserver-generate-allfonts.sh'; curl -fsS --max-time 3 http://127.0.0.1/healthcheck"]}, timeoutSeconds: 5, periodSeconds: 10}
+        livenessProbe: {exec: {command: [sh,-ec,"test -s /var/www/onlyoffice/documentserver/sdkjs/common/AllFonts.js; ! pgrep -f '[d]ocumentserver-generate-allfonts.sh'; curl -fsS --max-time 3 http://127.0.0.1/healthcheck"]}, timeoutSeconds: 5, periodSeconds: 30}
         volumeMounts:
         - {name: data, mountPath: /var/lib/onlyoffice, subPath: docs}
         - {name: data, mountPath: /var/lib/postgresql, subPath: postgres}
