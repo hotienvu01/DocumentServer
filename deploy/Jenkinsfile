@@ -15,6 +15,7 @@ spec:
   stage('Checkout stable release') { steps { checkout([$class: 'GitSCM', branches: [[name: '*/stable-v9.3.1']], extensions: [[$class: 'CloneOption', shallow: true, depth: 1, noTags: true, honorRefspec: true]], userRemoteConfigs: [[credentialsId: 'cloudbeaver-git', refspec: '+refs/heads/stable-v9.3.1:refs/remotes/origin/stable-v9.3.1', url: 'https://github.com/hotienvu01/DocumentServer.git']]]) } }
   stage('Deploy ONLYOFFICE 9.3.1') { steps { container('kubectl') { withCredentials([file(credentialsId: 'kube-config', variable: 'KUBECONFIG')]) {
    sh '''set -eu
+set +x
 TOKEN=$(curl -fsSL 'https://auth.docker.io/token?service=registry.docker.io&scope=repository:onlyoffice/documentserver:pull' | jq -r .token)
 DIGEST=$(curl -fsSI -H "Authorization: Bearer $TOKEN" -H 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json' https://registry-1.docker.io/v2/onlyoffice/documentserver/manifests/9.3.1 | tr -d '\r' | awk 'tolower($1)=="docker-content-digest:" {print $2}')
 test -n "$DIGEST"
