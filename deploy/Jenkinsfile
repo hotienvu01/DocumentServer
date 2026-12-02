@@ -12,7 +12,7 @@ spec:
 ''' } }
  options { timeout(time: 30, unit: 'MINUTES'); disableConcurrentBuilds(); skipDefaultCheckout() }
  stages {
-  stage('Checkout stable release') { steps { git branch: 'stable-v9.3.1', credentialsId: 'cloudbeaver-git', url: 'https://github.com/hotienvu01/DocumentServer.git' } }
+  stage('Checkout stable release') { steps { checkout([$class: 'GitSCM', branches: [[name: '*/stable-v9.3.1']], extensions: [[$class: 'CloneOption', shallow: true, depth: 1, noTags: true, honorRefspec: true]], userRemoteConfigs: [[credentialsId: 'cloudbeaver-git', refspec: '+refs/heads/stable-v9.3.1:refs/remotes/origin/stable-v9.3.1', url: 'https://github.com/hotienvu01/DocumentServer.git']]]) } }
   stage('Deploy ONLYOFFICE 9.3.1') { steps { container('kubectl') { withCredentials([file(credentialsId: 'kube-config', variable: 'KUBECONFIG')]) {
    sh '''set -eu
 TOKEN=$(curl -fsSL 'https://auth.docker.io/token?service=registry.docker.io&scope=repository:onlyoffice/documentserver:pull' | jq -r .token)
